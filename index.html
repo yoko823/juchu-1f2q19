@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>受注管理（ふるぽ・カラーミー）</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4fa8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="受注管理">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root {
+  --bg: #eceef1; --card: #ffffff; --line: #c9ced6; --ink: #1b2233; --muted: #667080;
+  --blue: #1f4fa8; --blue-ink: #fff; --soft: #eef1f6;
+  --red: #c62c25; --red-soft: #fde8e6; --amber: #8a5a00; --amber-soft: #fcf1d6;
+  --green: #1d7a3e; --green-soft: #e3f3e8; --plum: #8a2f86;
+  --font: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --card: #1f232a; --line: #3a4048; --ink: #eef0f3; --muted: #a0a9b6;
+    --blue: #7ea6ec; --blue-ink: #0f1a2e; --soft: #2a2f37;
+    --red: #ff8a80; --red-soft: #47211f; --amber: #eec26a; --amber-soft: #3d3016;
+    --green: #7fd69b; --green-soft: #1c3526; --plum: #e59be0;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 96px max(12px, env(safe-area-inset-left, 0px));
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 20px; }
+.status { font-size: 13px; color: var(--muted); margin-left: auto; }
+.status.bad { color: var(--red); font-weight: 700; }
+.reload { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+
+.summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.stat { background: var(--card); border-radius: 10px; padding: 8px 10px; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat.alert .v { color: var(--red); }
+.stat.warn .v { color: var(--amber); }
+
+.tabs { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 6px; font-size: 15px; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 700; }
+
+.list { display: grid; gap: 8px; }
+.card {
+  background: var(--card); border-radius: 10px; padding: 10px 12px; border-left: 6px solid var(--line);
+  display: grid; gap: 6px;
+}
+.card.alert { border-left-color: var(--red); background: var(--red-soft); box-shadow: inset 0 0 0 2px var(--red); }
+.card.unknown { border-left-color: var(--amber); }
+.card.done { border-left-color: var(--green); opacity: .72; }
+.top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.odate { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.age { font-size: 13px; color: var(--muted); }
+.oid { font-size: 13px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.item { font-size: 16px; font-weight: 700; }
+.item small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.qty { display: inline-block; margin-left: 6px; font-size: 14px; padding: 0 6px; border-radius: 4px; background: var(--soft); }
+.qty.many { background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+
+.src { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; }
+.src.furupo { color: var(--blue); }
+.src.colorme { color: var(--plum); }
+.filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--muted); }
+.filter button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
+.badge.alert { background: var(--red); color: #fff; font-size: 16px; }
+.badge.unknown { background: var(--amber-soft); color: var(--amber); }
+.badge.none { background: var(--soft); color: var(--muted); font-weight: 400; }
+.badge.done { background: var(--green-soft); color: var(--green); font-size: 16px; }
+.badge.late { background: var(--red-soft); color: var(--red); }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { border: 2px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 700; min-height: 44px; }
+.btn.go { background: var(--blue); color: var(--blue-ink); border-color: var(--blue); flex: 1; }
+.btn.small { font-weight: 400; font-size: 14px; min-height: 40px; }
+.memo { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+.empty { color: var(--muted); padding: 18px 4px; text-align: center; }
+.links { font-size: 13px; color: var(--muted); text-align: center; padding-top: 6px; }
+.links a { color: var(--blue); }
+
+dialog { border: 0; border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 24px)); background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(10, 14, 22, .5); }
+dialog h2 { margin: 0 0 4px; font-size: 19px; }
+dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field > label, .lbl { font-size: 14px; color: var(--muted); }
+.inp { font-size: 18px; padding: 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--card); width: 100%; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice label { border: 2px solid var(--line); border-radius: 8px; padding: 10px; display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.choice input { width: 20px; height: 20px; margin: 0; }
+.choice label:has(input:checked) { border-color: var(--blue); background: var(--soft); }
+.warn { font-size: 14px; color: var(--red); min-height: 20px; }
+.actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.actions button { height: 52px; border-radius: 8px; font-weight: 700; border: 2px solid var(--line); background: none; }
+.actions .go { background: var(--blue); color: var(--blue-ink); border-color: var(--blue); }
+
+.toast {
+  position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px; margin: 0 auto; background: var(--ink); color: var(--card);
+  border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center;
+}
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>受注管理</h1>
+    <span class="status" id="status">読み込み中…</span>
+    <button class="reload" id="reload" type="button">メールを確認</button>
+  </header>
+
+  <div class="summary">
+    <div class="stat" id="sTodo"><div class="k">未発送</div><div class="v">–</div></div>
+    <div class="stat alert" id="sAlert"><div class="k">到着日指定あり</div><div class="v">–</div></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="todo" aria-selected="true">未発送</button>
+    <button type="button" role="tab" data-tab="done" aria-selected="false">発送済</button>
+    <button type="button" role="tab" data-tab="all" aria-selected="false">すべて</button>
+  </div>
+
+  <div class="filter" id="filter">
+    <button type="button" data-src="" aria-pressed="true">両方</button>
+    <button type="button" data-src="ふるぽ" aria-pressed="false">ふるぽ</button>
+    <button type="button" data-src="カラーミー" aria-pressed="false">カラーミー</button>
+  </div>
+
+  <div class="list" id="list"></div>
+  <div class="links">管理画面：<a href="https://furu-po.com/NEXT/BIZ/goods_hassou_1_list.php" target="_blank" rel="noopener">ふるぽ 注文一覧</a>　<a href="https://admin.shop-pro.jp/" target="_blank" rel="noopener">カラーミー</a><br>カラーミーの到着指定はメールから自動で入ります。ふるぽは商品設定で到着日を指定できないので、電話などで頼まれたときだけ「到着日」から入れてください。<br>アプリの「済」はカラーミーの発送メールとは連動しません。</div>
+</div>
+
+<dialog id="dShip">
+  <form method="dialog">
+    <h2>発送済にする</h2>
+    <p class="sub" id="shipSub"></p>
+    <div class="field"><label for="shipDate">発送日</label><input class="inp" type="date" id="shipDate" required></div>
+    <div class="warn" id="shipWarn"></div>
+    <div class="actions"><button value="cancel" type="button" data-close>やめる</button><button class="go" id="shipOk" type="button">済にする</button></div>
+  </form>
+</dialog>
+
+<dialog id="dArr">
+  <form method="dialog">
+    <h2>到着日の指定</h2>
+    <p class="sub" id="arrSub"></p>
+    <div class="field">
+      <span class="lbl">寄附者から頼まれた到着日</span>
+      <div class="choice">
+        <label><input type="radio" name="arrKind" value="なし"> 指定なし</label>
+        <label><input type="radio" name="arrKind" value="date"> 日付指定あり</label>
+      </div>
+    </div>
+    <div class="field" id="arrDateBox">
+      <label for="arrDate">到着希望日</label><input class="inp" type="date" id="arrDate">
+      <label for="arrTime">時間帯</label>
+      <select class="inp" id="arrTime">
+        <option value="">指定なし</option><option>午前中</option><option>14〜16時</option>
+        <option>16〜18時</option><option>18〜20時</option><option>19〜21時</option>
+      </select>
+    </div>
+    <div class="warn" id="arrWarn"></div>
+    <div class="actions"><button value="cancel" type="button" data-close>やめる</button><button class="go" id="arrOk" type="button">保存</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>元に戻す</button></div>
+
+<script>
+// API を空にすると端末内だけのお試しモード（見本の注文で動く）
+const API = 'https://script.google.com/macros/s/AKfycbzE0bTG8BPNdX75BPRn6MKL6uLWvngBEVb9itKesmweF0vVIWqJQrVVtbXgk3_Q63qB/exec';
+const POLL_MS = 60000;
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+
+let data = { orders: [], lastImport: '' };
+let tab = 'todo';
+let srcFilter = '';
+let current = null;
+let undo = null;
+
+// ---------- 通信
+async function request(body) {
+  if (!API) return demo(body);
+  const res = body
+    ? await fetch(API, { method: 'POST', body: JSON.stringify(body) })
+    : await fetch(API + '?action=list');
+  const json = await res.json();
+  if (json.error) throw new Error(json.error);
+  return json;
+}
+
+function demo(body) {
+  if (!demo.db) {
+    const mk = (id, ordered, code, name, arrival, time, shipped, src = 'ふるぽ', qty = '1') =>
+      ({ src, id, ordered, codes: [code], names: [name], qtys: [qty], arrival, time, shipped, memo: '' });
+    const S = '【洋食クアトロ】クアトロおすすめセット1　ビーフシチュー、タンシチュー、カレー/1パック200g、クアトロコロッケ1パック（6個入・トマトソース付）';
+    const C = '【洋食クアトロ】クアトロコロッケ×2パック';
+    demo.db = [
+      mk('576701912', '2026-11-19', 'J0611-20-3', S, 'なし', '', '2026-11-24'),
+      mk('928702062', '2026-11-28', 'J0611-22-3', C, 'なし', '', ''),
+      mk('985202152', '2026-12-01', 'J0611-20-3', S, 'なし', '', ''),
+      mk('224998294', '2026-11-26', '', 'クアトロのタンシチュー', 'なし', '', '', 'カラーミー'),
+      mk('225181791', '2026-12-01', '190022604', 'クアトロのビーフシチュー', '2026-12-14', '18:00〜20:00', '', 'カラーミー', '2'),
+    ];
+  }
+  if (body && body.op !== 'import') {
+    const o = demo.db.find(x => x.src === body.src && x.id === body.id);
+    if (body.op === 'ship') o.shipped = body.date;
+    if (body.op === 'unship') o.shipped = '';
+    if (body.op === 'arrival') { o.arrival = body.arrival; o.time = body.arrival === 'なし' ? '' : body.time; }
+  }
+  const d = new Date();
+  return Promise.resolve({ orders: JSON.parse(JSON.stringify(demo.db)), lastImport: 'お試しモード', at: hhmm(d) });
+}
+
+async function load(body, okMsg) {
+  try {
+    setStatus(body ? '保存中…' : '読み込み中…');
+    data = await request(body);
+    setStatus((API ? '更新 ' + data.at : 'お試しモード（保存されません）'));
+    render();
+    if (okMsg) toast(okMsg, body && body.op === 'ship' ? { op: 'unship', src: body.src, id: body.id } : null);
+    return true;
+  } catch (e) {
+    setStatus('つながりません：' + e.message, true);
+    return false;
+  }
+}
+
+// ---------- 日付
+function today() { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+function p2(n) { return ('0' + n).slice(-2); }
+function hhmm(d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function parse(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+function md(k) { if (!k) return ''; const d = parse(k); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
+function days(from, to) { return Math.round((parse(to) - parse(from)) / 86400000); }
+
+// ---------- 表示
+function kind(o) {
+  if (o.shipped) return 'done';
+  if (!o.arrival) return 'none'; // 空欄も「指定なし」扱い
+  if (o.arrival === 'なし') return 'none';
+  return 'alert';
+}
+
+function sorted(list) {
+  const rank = { alert: 0, unknown: 1, none: 2, done: 3 };
+  return list.slice().sort((a, b) => {
+    const ka = kind(a), kb = kind(b);
+    if (ka !== kb) return rank[ka] - rank[kb];
+    if (ka === 'alert') return a.arrival.localeCompare(b.arrival);
+    if (ka === 'done') return b.shipped.localeCompare(a.shipped) || b.ordered.localeCompare(a.ordered);
+    return a.ordered.localeCompare(b.ordered) || a.id.localeCompare(b.id);
+  });
+}
+
+function shortName(n) {
+  return n.replace(/^【[^】]*】/, '').split(/[　]/)[0];
+}
+function rest(n) {
+  const parts = n.replace(/^【[^】]*】/, '').split(/[　]/);
+  return parts.slice(1).join(' ');
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+function render() {
+  const t = today();
+  const all = data.orders.filter(o => !srcFilter || o.src === srcFilter);
+  const todo = all.filter(o => !o.shipped);
+  document.querySelector('#sTodo .v').textContent = todo.length;
+  document.querySelector('#sAlert .v').textContent = todo.filter(o => kind(o) === 'alert').length;
+
+  const list = sorted(all.filter(o => tab === 'all' || (tab === 'todo') === !o.shipped));
+  const el = document.getElementById('list');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty">' + (tab === 'todo' ? '未発送の注文はありません' : '該当する注文はありません') + '</div>';
+    return;
+  }
+  el.innerHTML = list.map(o => {
+    const k = kind(o);
+    const key = esc(o.src + ':' + o.id);
+    const age = days(o.ordered, t);
+    const items = o.names.map((n, i) => {
+      const q = Number(o.qtys[i] || 1);
+      return '<div class="item">' + esc(shortName(n)) + '<span class="qty' + (q > 1 ? ' many' : '') + '">×' + q + '</span>' +
+        (rest(n) ? '<br><small>' + esc(rest(n)) + '</small>' : '') + '</div>';
+    }).join('');
+
+    let badge;
+    if (k === 'done') badge = '<span class="badge done">✓ 済　' + md(o.shipped) + ' 発送</span>';
+    else if (k === 'alert') {
+      const left = days(t, o.arrival);
+      const leftTxt = left > 0 ? 'あと' + left + '日' : left === 0 ? '今日着' : '過ぎています';
+      badge = '<span class="badge alert">⚠ 要注意　到着指定 ' + md(o.arrival) + (o.time ? ' ' + esc(o.time) : '') + '（' + leftTxt + '）</span>';
+    } else if (k === 'unknown') badge = '<span class="badge unknown">到着日 未確認</span>';
+    else badge = '<span class="badge none">到着日 指定なし</span>';
+    if (k === 'done' && o.arrival && o.arrival !== 'なし') badge += ' <span class="badge none">到着指定 ' + md(o.arrival) + '</span>';
+
+    if (o.slip) badge += ' <span class="badge none">伝票 ' + esc(o.slip) + '</span>';
+    if (k === 'done' && o.src === 'カラーミー') badge += o.mailed
+      ? ' <span class="badge none">発送メール送信済</span>'
+      : ' <span class="badge unknown">発送メール待ち</span>';
+    const lateWarn = k !== 'done' && age >= 7 ? ' <span class="badge late">受注から' + age + '日</span>' : '';
+
+    const buttons = k === 'done'
+      ? '<button class="btn small" data-act="unship" data-key="' + key + '">未発送に戻す</button>'
+      : '<button class="btn go" data-act="ship" data-key="' + key + '">発送済にする</button>' +
+        '<button class="btn small" data-act="arr" data-key="' + key + '">到着日</button>';
+
+    return '<div class="card ' + k + '">' +
+      '<div class="top"><span class="src ' + (o.src === 'カラーミー' ? 'colorme' : 'furupo') + '">' + esc(o.src) + '</span><span class="odate">' + md(o.ordered) + ' 受注</span>' +
+      (k === 'done' ? '' : '<span class="age">' + (age === 0 ? '今日' : age + '日前') + '</span>') +
+      '<span class="oid">No.' + esc(o.id) + '</span></div>' +
+      items +
+      '<div class="row">' + badge + lateWarn + '</div>' +
+      (o.memo ? '<div class="memo">' + esc(o.memo) + '</div>' : '') +
+      '<div class="row">' + buttons + '</div></div>';
+  }).join('');
+}
+
+function setStatus(msg, bad) {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.classList.toggle('bad', !!bad);
+}
+
+function toast(msg, undoReq) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  undo = undoReq;
+  document.getElementById('toastUndo').hidden = !undoReq;
+  el.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+// ---------- 操作
+const find = key => data.orders.find(o => o.src + ':' + o.id === key);
+function label(o) { return o.src + ' No.' + o.id + '　' + md(o.ordered) + '受注　' + o.names.map(shortName).join('、'); }
+
+document.getElementById('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  current = find(b.dataset.key);
+  if (!current) return;
+  if (b.dataset.act === 'ship') {
+    document.getElementById('shipSub').textContent = label(current);
+    document.getElementById('shipDate').value = today();
+    document.getElementById('shipWarn').textContent = current.src === 'カラーミー'
+      ? 'お客様への発送メールは別です（伝票番号を伝えてClaudeに頼む）。' : '';
+    document.getElementById('dShip').showModal();
+  } else if (b.dataset.act === 'arr') {
+    document.getElementById('arrSub').textContent = label(current);
+    const isDate = current.arrival && current.arrival !== 'なし';
+    document.querySelectorAll('input[name=arrKind]').forEach(r => {
+      r.checked = current.arrival ? r.value === (isDate ? 'date' : 'なし') : false;
+    });
+    document.getElementById('arrDate').value = isDate ? current.arrival : '';
+    const sel = document.getElementById('arrTime');
+    if (current.time && ![...sel.options].some(op => op.value === current.time)) sel.add(new Option(current.time));
+    sel.value = current.time || '';
+    document.getElementById('arrWarn').textContent = '';
+    syncArr();
+    document.getElementById('dArr').showModal();
+  } else if (b.dataset.act === 'unship') {
+    if (confirm(label(current) + '\nを未発送に戻しますか？')) load({ op: 'unship', src: current.src, id: current.id }, '未発送に戻しました');
+  }
+});
+
+function syncArr() {
+  const v = (document.querySelector('input[name=arrKind]:checked') || {}).value;
+  document.getElementById('arrDateBox').hidden = v !== 'date';
+}
+document.querySelectorAll('input[name=arrKind]').forEach(r => r.addEventListener('change', syncArr));
+
+document.getElementById('shipOk').addEventListener('click', async () => {
+  const d = document.getElementById('shipDate').value;
+  if (!d) { document.getElementById('shipWarn').textContent = '発送日を入れてください'; return; }
+  document.getElementById('dShip').close();
+  await load({ op: 'ship', src: current.src, id: current.id, date: d }, 'No.' + current.id + ' を済にしました');
+});
+
+document.getElementById('arrOk').addEventListener('click', async () => {
+  const v = (document.querySelector('input[name=arrKind]:checked') || {}).value;
+  const w = document.getElementById('arrWarn');
+  if (!v) { w.textContent = '「指定なし」か「日付指定あり」を選んでください'; return; }
+  const d = document.getElementById('arrDate').value;
+  if (v === 'date' && !d) { w.textContent = '到着希望日を入れてください'; return; }
+  document.getElementById('dArr').close();
+  await load({ op: 'arrival', src: current.src, id: current.id, arrival: v === 'date' ? d : 'なし', time: document.getElementById('arrTime').value }, '到着日を保存しました');
+});
+
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+document.getElementById('toastUndo').addEventListener('click', () => {
+  document.getElementById('toast').hidden = true;
+  if (undo) load(undo, '元に戻しました');
+});
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  render();
+}));
+
+document.querySelectorAll('#filter button').forEach(b => b.addEventListener('click', () => {
+  srcFilter = b.dataset.src;
+  document.querySelectorAll('#filter button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  render();
+}));
+
+document.getElementById('reload').addEventListener('click', () => load({ op: 'import' }, 'メールを確認しました'));
+
+const busy = () => document.querySelector('dialog[open]');
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy()) load(); });
+setInterval(() => { if (!document.hidden && !busy()) load(); }, POLL_MS);
+load();
+</script>
+</body>
+</html>
