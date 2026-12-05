@@ -110,6 +110,12 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 .choice input { width: 20px; height: 20px; margin: 0; }
 .choice label:has(input:checked) { border-color: var(--blue); background: var(--soft); }
 .warn { font-size: 14px; color: var(--red); min-height: 20px; }
+.stockbox { border: 2px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
+.stockbox .lbl { display: block; margin-bottom: 6px; }
+.srow { display: grid; grid-template-columns: 1fr 72px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.srow small { color: var(--muted); }
+.srow input { font-size: 18px; padding: 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); width: 100%; text-align: right; }
+.snote { font-size: 13px; color: var(--muted); }
 .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .actions button { height: 52px; border-radius: 8px; font-weight: 700; border: 2px solid var(--line); background: none; }
 .actions .go { background: var(--blue); color: var(--blue-ink); border-color: var(--blue); }
@@ -148,7 +154,7 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
   </div>
 
   <div class="list" id="list"></div>
-  <div class="links">管理画面：<a href="https://furu-po.com/NEXT/BIZ/goods_hassou_1_list.php" target="_blank" rel="noopener">ふるぽ 注文一覧</a>　<a href="https://admin.shop-pro.jp/" target="_blank" rel="noopener">カラーミー</a><br>カラーミーの到着指定はメールから自動で入ります。ふるぽは商品設定で到着日を指定できないので、電話などで頼まれたときだけ「到着日」から入れてください。<br>アプリの「済」はカラーミーの発送メールとは連動しません。</div>
+  <div class="links">管理画面：<a href="https://furu-po.com/NEXT/BIZ/goods_hassou_1_list.php" target="_blank" rel="noopener">ふるぽ 注文一覧</a>　<a href="https://admin.shop-pro.jp/" target="_blank" rel="noopener">カラーミー</a><br>カラーミーの到着指定はメールから自動で入ります。ふるぽは商品設定で到着日を指定できないので、電話などで頼まれたときだけ「到着日」から入れてください。<br>「発送済にする」と、在庫アプリの数も賞味期限の近いものから減ります（未発送に戻すと在庫も戻ります）。<br>アプリの「済」はカラーミーの発送メールとは連動しません。</div>
 </div>
 
 <dialog id="dShip">
@@ -156,6 +162,11 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
     <h2>発送済にする</h2>
     <p class="sub" id="shipSub"></p>
     <div class="field"><label for="shipDate">発送日</label><input class="inp" type="date" id="shipDate" required></div>
+    <div class="stockbox">
+      <span class="lbl">在庫から減らす数（賞味期限の近いものから）</span>
+      <div id="shipStock"></div>
+      <div class="snote" id="shipStockNote"></div>
+    </div>
     <div class="warn" id="shipWarn"></div>
     <div class="actions"><button value="cancel" type="button" data-close>やめる</button><button class="go" id="shipOk" type="button">済にする</button></div>
   </form>
@@ -191,6 +202,17 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 // API を空にすると端末内だけのお試しモード（見本の注文で動く）
 const API = 'https://script.google.com/macros/s/AKfycbzE0bTG8BPNdX75BPRn6MKL6uLWvngBEVb9itKesmweF0vVIWqJQrVVtbXgk3_Q63qB/exec';
 const POLL_MS = 60000;
+// 在庫アプリ（クアトロ在庫）のデータ受け渡し先。発送済にすると、ここの在庫を減らす
+const ZAIKO = 'https://script.google.com/macros/s/AKfycbwbA2uUOlsvqTxzRuyjwxmtFnmO7J0HJMyUfUFf5zOBWjRMA8KgzlDiI4G7Pn7aIK1a/exec';
+const PRODUCTS = ['ビーフシチュー', 'タンシチュー', 'カレー', 'コロッケ'];
+// 商品コード → 1個あたりに使う在庫（コロッケはパック数）
+const CODE_MAP = {
+  'J0611-20-3': { 'ビーフシチュー': 1, 'タンシチュー': 1, 'カレー': 1, 'コロッケ': 1 }, // ふるぽ おすすめセット1
+  'J0611-21-3': { 'ビーフシチュー': 2, 'タンシチュー': 2, 'カレー': 2, 'コロッケ': 2 }, // ふるぽ おすすめセット2
+  'J0611-22-3': { 'コロッケ': 2 },                                                     // ふるぽ コロッケ×2パック
+  '190022604': { 'ビーフシチュー': 1 },                                                 // カラーミー ビーフシチュー
+  '190028526': { 'コロッケ': 1 },                                                      // カラーミー コロッケ
+};
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 
 let data = { orders: [], lastImport: '' };
@@ -226,21 +248,21 @@ function demo(body) {
   }
   if (body && body.op !== 'import') {
     const o = demo.db.find(x => x.src === body.src && x.id === body.id);
-    if (body.op === 'ship') o.shipped = body.date;
-    if (body.op === 'unship') o.shipped = '';
+    if (body.op === 'ship') { o.shipped = body.date; o.stock = body.stock || ''; }
+    if (body.op === 'unship') { o.shipped = ''; o.stock = ''; }
     if (body.op === 'arrival') { o.arrival = body.arrival; o.time = body.arrival === 'なし' ? '' : body.time; }
   }
   const d = new Date();
   return Promise.resolve({ orders: JSON.parse(JSON.stringify(demo.db)), lastImport: 'お試しモード', at: hhmm(d) });
 }
 
-async function load(body, okMsg) {
+async function load(body, okMsg, undoFn) {
   try {
     setStatus(body ? '保存中…' : '読み込み中…');
     data = await request(body);
     setStatus((API ? '更新 ' + data.at : 'お試しモード（保存されません）'));
     render();
-    if (okMsg) toast(okMsg, body && body.op === 'ship' ? { op: 'unship', src: body.src, id: body.id } : null);
+    if (okMsg) toast(okMsg, undoFn || (body && body.op === 'ship' ? { op: 'unship', src: body.src, id: body.id } : null));
     return true;
   } catch (e) {
     setStatus('つながりません：' + e.message, true);
@@ -319,6 +341,7 @@ function render() {
     if (k === 'done' && o.arrival && o.arrival !== 'なし') badge += ' <span class="badge none">到着指定 ' + md(o.arrival) + '</span>';
 
     if (o.slip) badge += ' <span class="badge none">伝票 ' + esc(o.slip) + '</span>';
+    if (k === 'done' && o.stock) badge += ' <span class="badge none">在庫 −' + esc(stockText(parseStock(o.stock))) + '</span>';
     if (k === 'done' && o.src === 'カラーミー') badge += o.mailed
       ? ' <span class="badge none">発送メール送信済</span>'
       : ' <span class="badge unknown">発送メール待ち</span>';
@@ -377,6 +400,7 @@ document.getElementById('list').addEventListener('click', e => {
     document.getElementById('shipDate').value = today();
     document.getElementById('shipWarn').textContent = current.src === 'カラーミー'
       ? 'お客様への発送メールは別です（伝票番号を伝えてClaudeに頼む）。' : '';
+    openStock(current);
     document.getElementById('dShip').showModal();
   } else if (b.dataset.act === 'arr') {
     document.getElementById('arrSub').textContent = label(current);
@@ -392,9 +416,104 @@ document.getElementById('list').addEventListener('click', e => {
     syncArr();
     document.getElementById('dArr').showModal();
   } else if (b.dataset.act === 'unship') {
-    if (confirm(label(current) + '\nを未発送に戻しますか？')) load({ op: 'unship', src: current.src, id: current.id }, '未発送に戻しました');
+    const back = parseStock(current.stock);
+    if (confirm(label(current) + '\nを未発送に戻しますか？' + (back.length ? '\n減らした在庫（' + stockText(back) + '）も戻します。' : ''))) unshipFlow(current);
   }
 });
+
+// ---------- 在庫アプリとの連動
+let zaiko = null; // 在庫アプリの今の在庫 {products:[{name, lots:[{date, qty}]}]}
+
+async function zaikoPost(changes) {
+  if (!API) return;
+  const res = await fetch(ZAIKO, { method: 'POST', body: JSON.stringify({ changes }) });
+  const json = await res.json();
+  if (json.error) throw new Error(json.error);
+  zaiko = json;
+}
+
+// 注文に要る在庫。分からない商品は unknown に入れる
+function needOf(o) {
+  const need = {}, unknown = [];
+  o.names.forEach((n, i) => {
+    const qty = Number(o.qtys[i] || 1);
+    let per = CODE_MAP[String(o.codes[i] || '').trim()];
+    if (!per && !/セット/.test(n)) {
+      const hit = PRODUCTS.filter(p => n.includes(p));
+      const packs = (n.match(/[×x]\s*(\d+)\s*パック/) || [])[1];
+      if (hit.length === 1) per = { [hit[0]]: Number(packs || 1) };
+    }
+    if (!per) { unknown.push(shortName(n)); return; }
+    Object.keys(per).forEach(p => { need[p] = (need[p] || 0) + per[p] * qty; });
+  });
+  return { need, unknown };
+}
+
+const total = p => !zaiko ? null : ((zaiko.products.find(x => x.name === p) || { lots: [] }).lots.reduce((s, l) => s + l.qty, 0));
+
+async function openStock(o) {
+  const { need, unknown } = needOf(o);
+  const box = document.getElementById('shipStock');
+  const draw = () => {
+    box.innerHTML = PRODUCTS.map(p => '<div class="srow"><label for="st_' + p + '">' + p + (p === 'コロッケ' ? '（パック）' : '') +
+      ' <small>在庫 ' + (zaiko ? total(p) : '…') + '</small></label><input type="number" min="0" max="99" inputmode="numeric" id="st_' + p + '" value="' + (need[p] || 0) + '"></div>').join('');
+  };
+  draw();
+  document.getElementById('shipStockNote').textContent = unknown.length
+    ? '「' + unknown.join('、') + '」は中身が分からないので、数を入れてください。' : '在庫を減らさないときは0にしてください。';
+  if (!API) return;
+  try {
+    zaiko = await fetch(ZAIKO + '?action=state').then(r => r.json());
+    const vals = PRODUCTS.map(p => document.getElementById('st_' + p).value);
+    draw();
+    PRODUCTS.forEach((p, i) => { document.getElementById('st_' + p).value = vals[i]; });
+  } catch (e) {
+    zaiko = null;
+    document.getElementById('shipStockNote').textContent = '在庫アプリにつながりません。少し待ってからやり直してください。';
+  }
+}
+
+// 入れた数を、賞味期限の近い順に割り当てる
+function planStock() {
+  const changes = [];
+  for (const p of PRODUCTS) {
+    let n = Number(document.getElementById('st_' + p).value || 0);
+    if (!Number.isInteger(n) || n < 0) return { error: p + 'の数が正しくありません' };
+    if (!n) continue;
+    if (!API) { changes.push({ product: p, date: today(), qty: n }); continue; }
+    if (!zaiko) return { error: '在庫アプリの数を読めていません。閉じてもう一度開いてください' };
+    const have = total(p);
+    if (have < n) return { error: p + 'の在庫が足りません（在庫 ' + have + '）。在庫アプリで入荷を入れるか、数を直してください' };
+    for (const l of zaiko.products.find(x => x.name === p).lots) {
+      if (!n) break;
+      const take = Math.min(n, l.qty);
+      changes.push({ product: p, date: l.date, qty: take });
+      n -= take;
+    }
+  }
+  return { changes };
+}
+
+const fmtStock = cs => cs.map(c => c.product + '|' + c.date + '|' + c.qty).join(';');
+const parseStock = s => String(s || '').split(';').filter(Boolean).map(x => { const [product, date, qty] = x.split('|'); return { product, date, qty: Number(qty) }; }).filter(c => c.qty > 0);
+function stockText(cs) {
+  const sum = {};
+  cs.forEach(c => { sum[c.product] = (sum[c.product] || 0) + c.qty; });
+  return Object.keys(sum).map(p => p + sum[p]).join('・');
+}
+
+// 未発送に戻す：減らした在庫を同じ賞味期限に戻してから、済を外す
+async function unshipFlow(o) {
+  if (!o) return;
+  const back = parseStock(o.stock);
+  try {
+    if (back.length) await zaikoPost(back.map(c => ({ product: c.product, date: c.date, delta: c.qty })));
+  } catch (e) { setStatus('在庫アプリにつながらないので、戻していません：' + e.message, true); return; }
+  const ok = await load({ op: 'unship', src: o.src, id: o.id }, '未発送に戻しました' + (back.length ? '（在庫 ' + stockText(back) + ' を戻しました）' : ''));
+  if (!ok && back.length) {
+    try { await zaikoPost(back.map(c => ({ product: c.product, date: c.date, delta: -c.qty }))); } catch (e) { setStatus('未発送に戻せず、在庫は戻ったままです。在庫アプリで ' + stockText(back) + ' を減らしてください', true); }
+  }
+}
 
 function syncArr() {
   const v = (document.querySelector('input[name=arrKind]:checked') || {}).value;
@@ -405,8 +524,19 @@ document.querySelectorAll('input[name=arrKind]').forEach(r => r.addEventListener
 document.getElementById('shipOk').addEventListener('click', async () => {
   const d = document.getElementById('shipDate').value;
   if (!d) { document.getElementById('shipWarn').textContent = '発送日を入れてください'; return; }
+  const plan = planStock();
+  if (plan.error) { document.getElementById('shipWarn').textContent = plan.error; return; }
   document.getElementById('dShip').close();
-  await load({ op: 'ship', src: current.src, id: current.id, date: d }, 'No.' + current.id + ' を済にしました');
+  const o = current;
+  try {
+    if (plan.changes.length) await zaikoPost(plan.changes.map(c => ({ product: c.product, date: c.date, delta: -c.qty })));
+  } catch (e) { setStatus('在庫アプリにつながらないので、済にしていません：' + e.message, true); return; }
+  const ok = await load({ op: 'ship', src: o.src, id: o.id, date: d, stock: fmtStock(plan.changes) },
+    'No.' + o.id + ' を済にしました' + (plan.changes.length ? '（在庫 ' + stockText(plan.changes) + '）' : ''), () => unshipFlow(find(o.src + ':' + o.id)));
+  if (!ok && plan.changes.length) {
+    // 済にできなかったので在庫を元に戻す
+    try { await zaikoPost(plan.changes.map(c => ({ product: c.product, date: c.date, delta: c.qty }))); } catch (e) { setStatus('済にできず、在庫も戻せませんでした。在庫アプリで ' + stockText(plan.changes) + ' を足してください', true); }
+  }
 });
 
 document.getElementById('arrOk').addEventListener('click', async () => {
@@ -423,7 +553,8 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click
 
 document.getElementById('toastUndo').addEventListener('click', () => {
   document.getElementById('toast').hidden = true;
-  if (undo) load(undo, '元に戻しました');
+  if (typeof undo === 'function') undo();
+  else if (undo) load(undo, '元に戻しました');
 });
 
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
