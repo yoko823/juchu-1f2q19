@@ -126,16 +126,26 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
   border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center;
 }
 .toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 6px; }
+.mode { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; }
+.mode button { border: 0; background: none; padding: 6px 16px; border-radius: 6px; font-size: 17px; font-weight: 700; color: var(--muted); }
+.mode button[aria-selected="true"] { background: var(--card); color: var(--ink); }
+#zaikoFrame { width: 100%; height: calc(100dvh - 76px); border: 0; display: block; background: transparent; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>受注管理</h1>
+    <div class="mode" role="tablist" aria-label="画面の切り替え">
+      <button type="button" role="tab" data-mode="orders" aria-selected="true">受注</button>
+      <button type="button" role="tab" data-mode="zaiko" aria-selected="false">在庫</button>
+    </div>
     <span class="status" id="status">読み込み中…</span>
     <button class="reload" id="reload" type="button">メールを確認</button>
   </header>
 
+  <div id="zaikoView" hidden><iframe id="zaikoFrame" title="在庫"></iframe></div>
+
+  <div id="ordersView" style="display:grid;gap:10px">
   <div class="summary">
     <div class="stat" id="sTodo"><div class="k">未発送</div><div class="v">–</div></div>
     <div class="stat alert" id="sAlert"><div class="k">到着日指定あり</div><div class="v">–</div></div>
@@ -155,6 +165,7 @@ dialog .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 
   <div class="list" id="list"></div>
   <div class="links">管理画面：<a href="https://furu-po.com/NEXT/BIZ/goods_hassou_1_list.php" target="_blank" rel="noopener">ふるぽ 注文一覧</a>　<a href="https://admin.shop-pro.jp/" target="_blank" rel="noopener">カラーミー</a><br>カラーミーの到着指定はメールから自動で入ります。ふるぽは商品設定で到着日を指定できないので、電話などで頼まれたときだけ「到着日」から入れてください。<br>「発送済にする」と、在庫アプリの数も賞味期限の近いものから減ります（未発送に戻すと在庫も戻ります）。<br>アプリの「済」はカラーミーの発送メールとは連動しません。</div>
+  </div>
 </div>
 
 <dialog id="dShip">
@@ -434,7 +445,26 @@ async function zaikoPost(changes) {
   const json = await res.json();
   if (json.error) throw new Error(json.error);
   zaiko = json;
+  refreshZaikoView();
 }
+
+// ---------- 受注／在庫の切り替え（在庫は在庫アプリをそのまま中に表示する）
+const ZAIKO_PAGE = 'https://yoko823.github.io/zaiko-q7m4x2/?embed=1';
+function refreshZaikoView() {
+  try { const w = document.getElementById('zaikoFrame').contentWindow; if (w && w.refresh) w.refresh(); } catch (e) {}
+}
+function setMode(m) {
+  const z = m === 'zaiko';
+  document.querySelectorAll('.mode button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+  document.getElementById('ordersView').hidden = z;
+  document.getElementById('zaikoView').hidden = !z;
+  document.getElementById('status').hidden = z;
+  document.getElementById('reload').hidden = z;
+  const f = document.getElementById('zaikoFrame');
+  if (z && !f.src) f.src = ZAIKO_PAGE; else if (z) refreshZaikoView();
+  try { history.replaceState(null, '', z ? '#zaiko' : location.pathname + location.search); } catch (e) {}
+}
+document.querySelectorAll('.mode button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
 // 注文に要る在庫。分からない商品は unknown に入れる
 function needOf(o) {
@@ -579,6 +609,7 @@ const busy = () => document.querySelector('dialog[open]');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy()) load(); });
 setInterval(() => { if (!document.hidden && !busy()) load(); }, POLL_MS);
 load();
+if (location.hash === '#zaiko') setMode('zaiko');
 </script>
 </body>
 </html>
