@@ -93,6 +93,7 @@ h1 { margin: 0; font-size: 20px; }
 .btn { border: 2px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 700; min-height: 44px; }
 .btn.go { background: var(--blue); color: var(--blue-ink); border-color: var(--blue); flex: 1; }
 .btn.small { font-weight: 400; font-size: 14px; min-height: 40px; }
+a.btn.doc { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; padding: 0 12px; }
 .memo { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
 .empty { color: var(--muted); padding: 18px 4px; text-align: center; }
 .links { font-size: 13px; color: var(--muted); text-align: center; padding-top: 6px; }
@@ -366,6 +367,8 @@ function render() {
       ? '<button class="btn small" data-act="unship" data-key="' + key + '">未発送に戻す</button>'
       : '<button class="btn go" data-act="ship" data-key="' + key + '">発送済にする</button>' +
         '<button class="btn small" data-act="arr" data-key="' + key + '">到着日</button>';
+    const docBtn = o.doc && /^[\w-]{20,}$/.test(o.doc)
+      ? '<a class="btn small doc" href="https://drive.google.com/file/d/' + esc(o.doc) + '/view" target="_blank" rel="noopener">🖨 ' + (o.src === 'ふるぽ' ? '出荷指示書' : '受注伝票') + '</a>' : '';
 
     return '<div class="card ' + k + '">' +
       '<div class="top"><span class="src ' + (o.src === 'カラーミー' ? 'colorme' : 'furupo') + '">' + esc(o.src) + '</span><span class="odate">' + md(o.ordered) + ' 受注</span>' +
@@ -374,7 +377,7 @@ function render() {
       items +
       '<div class="row">' + badge + lateWarn + '</div>' +
       (o.memo ? '<div class="memo">' + esc(o.memo) + '</div>' : '') +
-      '<div class="row">' + buttons + '</div></div>';
+      '<div class="row">' + buttons + docBtn + '</div></div>';
   }).join('');
 }
 
