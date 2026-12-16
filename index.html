@@ -88,7 +88,12 @@ h1 { margin: 0; font-size: 20px; }
 .badge.none { background: var(--soft); color: var(--muted); font-weight: 400; }
 .badge.done { background: var(--green-soft); color: var(--green); font-size: 16px; }
 .badge.late { background: var(--red-soft); color: var(--red); }
-.shipday { display: inline-flex; align-items: center; font-size: 17px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: var(--card); color: var(--ink); border: 2px solid var(--red); }
+.settag { display: inline-block; margin-left: 6px; font-size: 14px; padding: 0 7px; border-radius: 4px; font-weight: 700; color: #fff; }
+.settag.s1 { background: #1f7a8c; }
+.settag.s2 { background: #b4531a; }
+.settag.s3 { background: #6b3fa0; }
+.packsum { font-size: 15px; font-weight: 700; padding: 6px 8px; border-radius: 6px; background: var(--soft); border: 1px dashed var(--line); }
+.shipday {display: inline-flex; align-items: center; font-size: 17px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: var(--card); color: var(--ink); border: 2px solid var(--red); }
 .shipday.now { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
 .shipday.over { background: var(--red); color: #fff; border-color: var(--red); }
 
@@ -347,7 +352,12 @@ function render() {
     const age = days(o.ordered, t);
     const items = o.names.map((n, i) => {
       const q = Number(o.qtys[i] || 1);
-      return '<div class="item">' + esc(shortName(n)) + '<span class="qty' + (q > 1 ? ' many' : '') + '">×' + q + '</span>' +
+      // セット商品は「各1個入り／各2個入り」の印を色分けで出す（セット1×2 と セット2×1 の取り違え防止）
+      const per = CODE_MAP[String((o.codes || [])[i] || '').trim()];
+      const vals = per ? Object.values(per) : [];
+      const setTag = vals.length >= 2 && vals.every(v => v === vals[0])
+        ? '<span class="settag s' + vals[0] + '">各' + vals[0] + '個入り</span>' : '';
+      return '<div class="item">' + esc(shortName(n)) + setTag + '<span class="qty' + (q > 1 ? ' many' : '') + '">×' + q + '</span>' +
         (rest(n) ? '<br><small>' + esc(rest(n)) + '</small>' : '') + '</div>';
     }).join('');
 
@@ -384,11 +394,20 @@ function render() {
       '<div class="top"><span class="src ' + (o.src === 'カラーミー' ? 'colorme' : 'furupo') + '">' + esc(o.src) + '</span><span class="odate">' + md(o.ordered) + ' 受注</span>' +
       (k === 'done' ? '' : '<span class="age">' + (age === 0 ? '今日' : age + '日前') + '</span>') +
       '<span class="oid">No.' + esc(o.id) + seiText(o, true) + '</span></div>' +
-      items +
+      items + packSum(o, k) +
       '<div class="row">' + badge + lateWarn + '</div>' +
       (o.memo ? '<div class="memo">' + esc(o.memo) + '</div>' : '') +
       '<div class="row">' + buttons + docBtn + '</div></div>';
   }).join('');
+}
+
+// 箱に入れる中身の合計（セット×数量をばらした数）。未発送の注文だけ出す
+function packSum(o, k) {
+  if (k === 'done') return '';
+  const { need, unknown } = needOf(o);
+  const parts = PRODUCTS.filter(p => need[p]).map(p => p + ' ' + need[p] + (p === 'コロッケ' ? 'パック' : ''));
+  if (!parts.length) return '';
+  return '<div class="packsum">🧊 箱に入れる合計：' + esc(parts.join('・')) + (unknown.length ? '（ほかに ' + esc(unknown.join('、')) + '）' : '') + '</div>';
 }
 
 function setStatus(msg, bad) {
