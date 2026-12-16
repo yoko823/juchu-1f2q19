@@ -360,7 +360,7 @@ function render() {
       let shipTxt;
       if (t > s2) shipTxt = '<span class="shipday over">発送日を過ぎています（' + shipDays + '）</span>';
       else if (t === s1 || t === s2) shipTxt = '<span class="shipday now">📦 発送できる日 ' + shipDays + '　← 今日発送</span>';
-      else shipTxt = '<span class="shipday">📦 発送できる日 ' + shipDays + '</span>';
+      else shipTxt = '<span class="shipday">📦 発送できる日 ' + shipDays + '　（あと' + days(t, s1) + '日）</span>';
       badge = '<span class="badge alert">⚠ 要注意　到着指定 ' + md(o.arrival) + (o.time ? ' ' + esc(o.time) : '') + '</span>' + shipTxt;
     } else if (k === 'unknown') badge = '<span class="badge unknown">到着日 未確認</span>';
     else badge = '<span class="badge none">到着日 指定なし</span>';
