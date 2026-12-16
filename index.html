@@ -88,6 +88,9 @@ h1 { margin: 0; font-size: 20px; }
 .badge.none { background: var(--soft); color: var(--muted); font-weight: 400; }
 .badge.done { background: var(--green-soft); color: var(--green); font-size: 16px; }
 .badge.late { background: var(--red-soft); color: var(--red); }
+.shipday { display: inline-flex; align-items: center; font-size: 17px; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: var(--card); color: var(--ink); border: 2px solid var(--red); }
+.shipday.now { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+.shipday.over { background: var(--red); color: #fff; border-color: var(--red); }
 
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .btn { border: 2px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 12px; font-size: 15px; font-weight: 700; min-height: 44px; }
@@ -293,6 +296,7 @@ function p2(n) { return ('0' + n).slice(-2); }
 function hhmm(d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
 function parse(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
 function md(k) { if (!k) return ''; const d = parse(k); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
+function addDays(k, n) { const d = parse(k); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
 function days(from, to) { return Math.round((parse(to) - parse(from)) / 86400000); }
 
 // ---------- 表示
@@ -350,9 +354,14 @@ function render() {
     let badge;
     if (k === 'done') badge = '<span class="badge done">✓ 済　' + md(o.shipped) + ' 発送</span>';
     else if (k === 'alert') {
-      const left = days(t, o.arrival);
-      const leftTxt = left > 0 ? 'あと' + left + '日' : left === 0 ? '今日着' : '過ぎています';
-      badge = '<span class="badge alert">⚠ 要注意　到着指定 ' + md(o.arrival) + (o.time ? ' ' + esc(o.time) : '') + '（' + leftTxt + '）</span>';
+      // 発送できる日＝到着指定の2日前と1日前（例：12/20着 → 12/18・12/19）
+      const s1 = addDays(o.arrival, -2), s2 = addDays(o.arrival, -1);
+      const shipDays = md(s1) + '・' + md(s2);
+      let shipTxt;
+      if (t > s2) shipTxt = '<span class="shipday over">発送日を過ぎています（' + shipDays + '）</span>';
+      else if (t === s1 || t === s2) shipTxt = '<span class="shipday now">📦 発送できる日 ' + shipDays + '　← 今日発送</span>';
+      else shipTxt = '<span class="shipday">📦 発送できる日 ' + shipDays + '</span>';
+      badge = '<span class="badge alert">⚠ 要注意　到着指定 ' + md(o.arrival) + (o.time ? ' ' + esc(o.time) : '') + '</span>' + shipTxt;
     } else if (k === 'unknown') badge = '<span class="badge unknown">到着日 未確認</span>';
     else badge = '<span class="badge none">到着日 指定なし</span>';
     if (k === 'done' && o.arrival && o.arrival !== 'なし') badge += ' <span class="badge none">到着指定 ' + md(o.arrival) + '</span>';
